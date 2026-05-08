@@ -11,9 +11,20 @@ use crate::vehicle_simulator::VehicleSimulator;
 use crate::protocol::vda_2_0_0::vda5050_2_0_0_order::Order;
 use crate::protocol::vda_2_0_0::vda5050_2_0_0_instant_actions::InstantActions;
 
+pub async fn create_and_connect(
+    config: &config::Config,
+) -> (mqtt::AsyncClient, mqtt::AsyncReceiver<Option<mqtt::Message>>) {
+    let mut mqtt_client = create_mqtt_client(config);
+    let stream = mqtt_client.get_stream(25);
+    connect_to_broker(&mqtt_client, config).await;
+    (mqtt_client, stream)
+}
+
 pub async fn subscribe_vda_messages(
-    config: config::Config, 
-    simulator: Arc<Mutex<VehicleSimulator>>
+    config: config::Config,
+    mqtt_client: mqtt::AsyncClient,
+    mut message_stream: mqtt::AsyncReceiver<Option<mqtt::Message>>,
+    simulator: Arc<Mutex<VehicleSimulator>>,
 ) {
     let base_topic = format!(
         "{}/{}/{}/{}",
@@ -34,14 +45,10 @@ pub async fn subscribe_vda_messages(
     }
 
     let qos = vec![1; topics.len()];
-    let mut mqtt_client = create_mqtt_client(&config);
-    let mut message_stream = mqtt_client.get_stream(25);
-
-    connect_to_broker(&mqtt_client, &config).await;
     subscribe_to_topics(&mqtt_client, &topics, &qos).await;
 
     println!("Waiting for messages on topics: {:?}", topics);
-    
+
     while let Some(msg_opt) = message_stream.next().await {
         if let Some(msg) = msg_opt {
             handle_incoming_message(msg, &simulator).await;
@@ -52,14 +59,11 @@ pub async fn subscribe_vda_messages(
 }
 
 pub async fn publish_vda_messages(
-    config: config::Config,
+    mqtt_client: mqtt::AsyncClient,
     simulator: Arc<Mutex<VehicleSimulator>>,
     state_frequency: u64,
     visualization_frequency: u64,
 ) {
-    let mqtt_client = create_mqtt_client(&config);
-    connect_to_broker(&mqtt_client, &config).await;
-
     // Publish initial connection
     simulator.lock().await.publish_connection(&mqtt_client).await;
 
