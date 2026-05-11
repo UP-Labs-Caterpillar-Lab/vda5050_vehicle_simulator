@@ -39,10 +39,31 @@ speed = 0.05                         # Robot speed in meters per second
 
 ### MQTT Broker Section
 - **host**: The address of the MQTT broker (default: localhost).
-- **port**: The port of the MQTT broker (default: 1883).
+- **port**: The port of the MQTT broker (default: 1883; use 8883 for TLS).
 - **vda_interface**: The type of VDA interface used.
 - **username**: The username for authenticating with the MQTT broker. Leave empty or omit if the broker requires no authentication.
 - **password**: The password for authenticating with the MQTT broker. Leave empty or omit if the broker requires no authentication.
+- **tls** *(optional, default `false`)*: Set to `true` to connect over TLS.
+- **client_id** *(optional)*: Fixed MQTT client identifier. Only honored when `tls = true` — otherwise a random UUID is used per connection. Required for brokers that enforce a specific client ID such as AWS IoT Core (where it must match the Thing name).
+- **ca_file** *(optional)*: Path to a PEM-encoded CA bundle used to verify the broker's certificate (e.g. AWS's `AmazonRootCA1.pem`).
+- **cert_file** *(optional)*: Path to the client certificate (PEM) for mTLS.
+- **key_file** *(optional)*: Path to the client private key (PEM) for mTLS.
+
+#### Example: TLS with mutual authentication (e.g. AWS IoT Core)
+
+```toml
+[mqtt_broker]
+host = "a5n6zhvpta5rb-ats.iot.us-east-2.amazonaws.com"
+port = "8883"
+vda_interface = "uagv"
+tls = true
+client_id = "agv-001"
+ca_file = "/home/ec2-user/AmazonRootCA1.pem"
+cert_file = "/home/ec2-user/certs/agv-001/device.pem.crt"
+key_file = "/home/ec2-user/certs/agv-001/private.pem.key"
+```
+
+For an end-to-end walkthrough of provisioning the broker side (Things, certificates, policies) and testing both from the AWS Console and from scripts, see [docs/aws-iot-core.md](docs/aws-iot-core.md).
 
 ### Vehicle Section
 
