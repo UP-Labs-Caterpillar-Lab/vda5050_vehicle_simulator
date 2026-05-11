@@ -10,7 +10,7 @@ mod vehicle_simulator;
 mod mqtt_handler;
 
 use vehicle_simulator::VehicleSimulator;
-use mqtt_handler::{subscribe_vda_messages, publish_vda_messages};
+use mqtt_handler::{create_and_connect, subscribe_vda_messages, publish_vda_messages};
 
 #[tokio::main]
 async fn main() {
@@ -36,20 +36,23 @@ async fn spawn_vehicle_simulator(config: config::Config, robot_index: u32) {
     // Create and share vehicle simulator
     let vehicle_simulator = VehicleSimulator::new(vehicle_config.clone());
     let shared_simulator = Arc::new(Mutex::new(vehicle_simulator));
-    
-    // Clone for async tasks
-    let simulator_for_subscribe = Arc::clone(&shared_simulator);
-    let simulator_for_publish = Arc::clone(&shared_simulator);
+
+    // One MQTT connection shared by both tasks. AWS IoT Core (and most brokers)
+    // disconnect duplicate client_ids, so we must not open a second connection.
+    let (mqtt_client, message_stream) = create_and_connect(&vehicle_config).await;
 
     // Spawn MQTT subscription task
     tokio::spawn(subscribe_vda_messages(
         vehicle_config,
-        simulator_for_subscribe,
+        mqtt_client.clone(),
+        message_stream,
+        Arc::clone(&shared_simulator),
     ));
 
     // Spawn MQTT publishing task
     tokio::spawn(publish_vda_messages(
-        simulator_for_publish,
+        mqtt_client,
+        Arc::clone(&shared_simulator),
         config.settings.state_frequency,
         config.settings.visualization_frequency,
     ));
