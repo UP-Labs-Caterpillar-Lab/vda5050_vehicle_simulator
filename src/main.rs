@@ -14,7 +14,8 @@ use mqtt_handler::{create_and_connect, subscribe_vda_messages, publish_vda_messa
 
 #[tokio::main]
 async fn main() {
-    let config = crate::config::get_config();
+    let config_path = parse_config_path();
+    let config = crate::config::get_config(&config_path);
 
     for robot_index in 0..config.settings.robot_count {
         spawn_vehicle_simulator(config.clone(), robot_index).await;
@@ -24,6 +25,31 @@ async fn main() {
     loop {
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
+}
+
+fn parse_config_path() -> String {
+    let mut args = std::env::args().skip(1);
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--config" | "-c" => match args.next() {
+                Some(path) => return path,
+                None => {
+                    eprintln!("Error: {} requires a path argument", arg);
+                    std::process::exit(2);
+                }
+            },
+            s if s.starts_with("--config=") => {
+                return s.trim_start_matches("--config=").to_string();
+            }
+            "--help" | "-h" => {
+                println!("Usage: vda5050_vehicle_simulator [--config <path>]");
+                println!("  --config, -c <path>   Path to the TOML config (default: ./config.toml)");
+                std::process::exit(0);
+            }
+            _ => {}
+        }
+    }
+    "config.toml".to_string()
 }
 
 async fn spawn_vehicle_simulator(config: config::Config, robot_index: u32) {
