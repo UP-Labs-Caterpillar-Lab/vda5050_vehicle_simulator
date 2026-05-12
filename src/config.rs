@@ -1,8 +1,11 @@
 use config_file::FromConfigFile;
 use serde::Deserialize;
 
-pub fn get_config() -> Config {
-    return Config::from_config_file("config.toml").unwrap();
+pub fn get_config(path: &str) -> Config {
+    Config::from_config_file(path).unwrap_or_else(|e| {
+        eprintln!("Error loading config from {}: {}", path, e);
+        std::process::exit(2);
+    })
 }
 
 #[derive(Deserialize, Clone)]

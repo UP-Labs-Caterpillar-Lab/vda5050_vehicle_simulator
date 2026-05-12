@@ -127,6 +127,12 @@ To set up and run the VDA5050 robot simulator, follow these steps:
     cargo run --release
     ```
 
+    By default the simulator looks for `config.toml` in the current directory. Use `--config` (or `-c`) to point it at a different file — handy when running multiple instances on one host:
+
+    ```bash
+    ./target/release/vda5050_vehicle_simulator --config /path/to/config-agv-001.toml
+    ```
+
 ## Usage
 
 Once the simulator is running, it will start sending messages to the MQTT broker according to the configuration in the `config.toml` file. You can monitor the robot's state, actions, and other telemetry by subscribing to the relevant MQTT topics using a client or tool such as [MQTT Explorer](https://mqtt-explorer.com/).
